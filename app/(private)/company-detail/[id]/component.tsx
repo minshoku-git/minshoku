@@ -20,6 +20,7 @@ import { useApiMutation } from '@/app/_lib/hooks/query/useApiMutation';
 import { useApiQuery } from '@/app/_lib/hooks/query/useApiQuery';
 import { getAddress } from '@/app/_lib/utils/getAddress';
 import { getTodayXHour } from '@/app/_lib/utils/getDateTime';
+import { getVacantSlot } from '@/app/_lib/utils/userBurden';
 import { checkTempId, getEditFlag } from '@/app/_lib/utils/utils';
 import { AlertType, UsageStatus } from '@/app/_types/enum';
 import { ApiRequest, ApiResponse, DepartmentData, EmploymentData } from '@/app/_types/types';
@@ -123,6 +124,7 @@ export const CompanyComponent = (): JSX.Element => {
         cancel_period_time: new Date(data.cancel_period_time),
       };
       reset(getInitData(conversion));
+      setDeleteEmpArray([]);
       setUrl(data.url)
       setDataLoaded(true);
       // DBからの正規データが再ロード・初期化完了したので、保存済みロックを安全に解除する
@@ -174,19 +176,23 @@ export const CompanyComponent = (): JSX.Element => {
   ------------------------------------------------------------------ */
   const {
     fields: fields_emp,
-    append: append_emp,
+    insert: insert_emp,
     remove: remove_emp,
   } = useFieldArray({ control: control, name: 'employmentStatusInfo' });
 
+  // 枠番号は行ごとに固定（途中の行を削除しても他の行は繰り上げない）。追加時は空いている一番小さい枠に入れる
   const addField_emp = () => {
-    append_emp({
+    const slots = (getValues('employmentStatusInfo') as EmploymentData[]).map((m) => m.slot_no);
+    const slotNo = getVacantSlot(slots);
+    if (!slotNo) return;
+    insert_emp(slots.filter((s) => s < slotNo).length, {
       id: TEMP_HYPHEN + tempIdCounterEmp,
+      slot_no: slotNo,
       employment_status_name: '',
       credit_flag: false,
       paypay_flag: false,
       merpay_flag: false,
       deduction_flag: false,
-      set_meal_burden: '0',
       disabled: false,
       delete_flag: false,
     });
@@ -196,13 +202,12 @@ export const CompanyComponent = (): JSX.Element => {
   const removeField_emp = (id: string) => {
     const delIndex = fields_emp.findIndex((f) => f.id === id);
 
-    if (!checkTempId(id)) {
-      const data = getValues('employmentStatusInfo') as EmploymentData[];
-      const target = data[delIndex];
+    // 登録済みの行は、更新時に削除対象としてサーバーへ送る（fieldsのidはuseFieldArrayの採番で上書きされるため値側のidで判定）
+    const target = (getValues('employmentStatusInfo') as EmploymentData[])[delIndex];
+    if (target && !checkTempId(target.id)) {
       setDeleteEmpArray([...deleteEmpArray, { ...target, delete_flag: true }]);
     }
     remove_emp(delIndex);
-    console.log('deleteEmpArray:', deleteEmpArray);
   };
 
   /* useFieldArray ドメイン情報
@@ -273,7 +278,13 @@ export const CompanyComponent = (): JSX.Element => {
   const updateMutate = useApiMutation({
     mutationFn: async (data: CompanyDetailFormValues) => {
       openProcessing();
-      return updateCompanyDetail({ request: { ...data, id: id } }) as unknown as ApiResponse<number>;
+      const req = {
+        ...data,
+        id: id,
+        // 画面から削除した雇用種別も、削除対象として送る
+        employmentStatusInfo: [...data.employmentStatusInfo, ...deleteEmpArray],
+      };
+      return updateCompanyDetail({ request: req }) as unknown as ApiResponse<number>;
     },
     onSuccess: () => {
       openSnackbar(AlertType.SUCCESS, '会社情報の更新が完了しました。');
@@ -823,12 +834,12 @@ const getInitData = (data: CompanyDetailFormValues | null) => {
       : [
         {
           id: TEMP_HYPHEN + 0,
+          slot_no: 1,
           employment_status_name: '社員',
           credit_flag: false,
           paypay_flag: false,
           merpay_flag: false,
           deduction_flag: false,
-          set_meal_burden: '0',
           disabled: false,
           delete_flag: false,
         },

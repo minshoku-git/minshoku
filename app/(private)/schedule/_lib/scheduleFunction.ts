@@ -1,13 +1,16 @@
 import { PostgrestSingleResponse } from '@supabase/supabase-js';
 
 import { createClient } from '@/app/_lib/supabase/server';
+import { t_companies_employment_status } from '@/app/_lib/supabase/tableTypes';
 import { getDateString } from '@/app/_lib/utils/getDateTime';
+import { getUserBurdenItems } from '@/app/_lib/utils/userBurden';
 import { getPagenationsItems, getRange } from '@/app/_lib/utils/utils';
+import { DeletionStatus } from '@/app/_types/enum';
 import { ApiRequest, ApiResponse, SortItems } from '@/app/_types/types';
 import { CustomError } from '@/app/errors/customError';
 import { ErrorCodes } from '@/app/errors/ErrorCodes';
 
-import { ScheduleData, ScheduleListSearchResult, ScheduleSearchFormValues } from './types';
+import { ScheduleData, ScheduleListSearchResult, ScheduleSearchFormValues, ScheduleViewRow } from './types';
 
 /* スケジュール一覧
 ------------------------------------------------------------------ */
@@ -63,19 +66,42 @@ export const searchScheduleList = async (
       branch_name,
       shop_name,
       menu_name,
-      stock_count
+      stock_count,
+      t_companies_id,
+      list_price,
+      user_burden_1,
+      user_burden_2,
+      user_burden_3,
+      user_burden_4
       `
       )
       .range(startRange, endRange);
     query = applyFilters(query, req);
     query = applySorts(query, sortItems);
 
-    const { data, error } = (await query) as PostgrestSingleResponse<ScheduleData[]>;
+    const { data, error } = (await query) as PostgrestSingleResponse<ScheduleViewRow[]>;
     if (error) {
       console.error('query error', error);
       throw new CustomError(
         ErrorCodes.DB_QUERY_FAILED.code,
         'スケジュール情報の件数取得' + ErrorCodes.DB_QUERY_FAILED.message,
+        ErrorCodes.DB_QUERY_FAILED.status
+      );
+    }
+
+    /* 雇用種別の取得（従業員負担額に雇用形態名を付けて表示するため）
+  ------------------------------------------------------------------ */
+    const companyIds = [...new Set(data.map((m) => m.t_companies_id))];
+    const { data: employments, error: employmentError } = (await supabase
+      .from('t_companies_employment_status')
+      .select('t_companies_id, slot_no, employment_status_name')
+      .in('t_companies_id', companyIds)
+      .eq('delete_flag', DeletionStatus.ACTIVE)) as PostgrestSingleResponse<t_companies_employment_status[]>;
+    if (employmentError) {
+      console.error('employmentError', employmentError);
+      throw new CustomError(
+        ErrorCodes.DB_QUERY_FAILED.code,
+        '雇用種別情報の取得' + ErrorCodes.DB_QUERY_FAILED.message,
         ErrorCodes.DB_QUERY_FAILED.status
       );
     }
@@ -109,10 +135,18 @@ export const searchScheduleList = async (
       orderAmout: totalOrderCount,
       scheduleDatas: data.map((m) => {
         return {
-          ...m,
           id: m.id!.toString(),
           delivery_day: getDateString(new Date(m.delivery_day)),
-          sum: totalOrderCount,
+          company_name: m.company_name,
+          branch_name: m.branch_name,
+          shop_name: m.shop_name,
+          menu_name: m.menu_name,
+          stock_count: m.stock_count,
+          list_price: m.list_price,
+          userBurdens: getUserBurdenItems(
+            m,
+            employments.filter((e) => e.t_companies_id === m.t_companies_id)
+          ),
         };
       }),
       paginate: {

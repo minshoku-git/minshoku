@@ -155,6 +155,18 @@ export const CompanyDetailApiSchema = z.object({                    // API 境�
 
 **画像差し替えは「アップロード成功 → 旧ファイル削除」の順を厳守**。逆順だと、アップロード失敗時に DB がロールバックして旧ファイル名の参照に戻るのに実体が消えており、`Object not found` になる（commit 9b7d906 で修正済み）。
 
+## 従業員負担額（枠1〜4）
+
+会社負担額ではなく**従業員負担額**をスケジュールごとに持つ。`t_menu_schedule.user_burden_1`〜`4`（1食あたり）と、`t_companies_employment_status.slot_no`（枠番号1〜4、1社4つまで）を対応させ、利用者の雇用種別の枠の金額を使う。会社負担額は「定価 − 従業員負担額」で計算する。
+
+- **NULL（CSVの空欄）は「定価を全額従業員負担」**。0 は無料の意味なので、NULL と 0 を混同しないこと。
+- 従業員負担額が 0 円の注文は**決済せずに確定**する（GMOは0円決済不可）。支払方法はそのまま保存されるため、キャンセル時は `user_burden_amount` が 0 なら GMO を呼ばない。
+- 枠番号は行ごとに固定。途中の雇用種別を削除しても他の枠は繰り上げず、空いた枠は再利用する。
+- 旧方式の `set_meal_burden`（会社負担額）は移行用に列だけ残しており、コードからは参照しない。
+- DB変更のSQLは`sql/20261222_*.sql`。本番反映は「01 スキーマ → 02 既存スケジュールの移行 → アプリのデプロイ」の順（02を流さないと登録済みスケジュールが全額従業員負担になる）。
+- 表示用の整形は `app/_lib/utils/userBurden.ts`。スケジュールCSVの列定義は `schedule-registration/_lib/types.ts`。
+- スケジュール一覧のビュー（`v_menu_schedule_public`）を作り直すときは `WITH (security_invoker = on)` を必ず付ける（省略するとRLSが効かなくなる）。
+
 ## コーディング規約
 
 - Prettier: シングルクォート / セミコロンあり / `printWidth: 120` / `tabWidth: 2`。`.prettierrc` が有効な設定で、`.prettier.json` は同内容の未使用ファイル。

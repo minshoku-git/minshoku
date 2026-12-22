@@ -5,6 +5,7 @@ import { createClient, createPgClient } from '@/app/_lib/supabase/server';
 import { t_companies, t_companies_department, t_companies_employment_status } from '@/app/_lib/supabase/tableTypes';
 import { rollbackWithLog } from '@/app/_lib/supabase/transaction';
 import { getNow, getTimeString, getTodayXHour } from '@/app/_lib/utils/getDateTime';
+import { getVacantSlot } from '@/app/_lib/utils/userBurden';
 import { checkTempId, convertTimeToDate, getPostgreSqlItems } from '@/app/_lib/utils/utils';
 import { DeletionStatus, SelectType, UsageStatus } from '@/app/_types/enum';
 import { ApiRequest, ApiResponse, DepartmentData, EmploymentData } from '@/app/_types/types';
@@ -112,6 +113,7 @@ export const searchCompanyDetail = async (
       .select('*')
       .eq('t_companies_id', id)
       .eq('delete_flag', DeletionStatus.ACTIVE)
+      .order('slot_no', { ascending: true, nullsFirst: false })
       .order('id', { ascending: true });
     const { data: dataEmp, error: errorEmp } = (await queryEmp) as PostgrestSingleResponse<
       t_companies_employment_status[]
@@ -129,24 +131,23 @@ export const searchCompanyDetail = async (
     // 3-2.雇用種別情報 使用状況取得
     const employmentId = dataEmp.map((m) => m.id!);
     const usageEmployment: usageData[] = await Promise.all(
-      employmentId.map(async (id) => {
+      employmentId.map(async (employmentStatusId) => {
         const { data, error } = await supabase
           .from('t_user')
           .select('id')
-          .eq('t_companies_id', id)
-          .eq('t_companies_employment_status_id', id)
+          .eq('t_companies_employment_status_id', employmentStatusId)
           .limit(1);
 
         if (error) {
-          console.error(`Error checking employment ${id}:`, error);
+          console.error(`Error checking employment ${employmentStatusId}:`, error);
           return {
-            id: id,
+            id: employmentStatusId,
             usage: false,
             error: true,
           };
         }
         return {
-          id: id,
+          id: employmentStatusId,
           usage: data.length > 0,
           error: false,
         };
@@ -173,8 +174,12 @@ export const searchCompanyDetail = async (
         })
       : [];
 
+    // 枠番号が未設定の行には、空いている枠を小さい順に割り当てて表示する（保存時に確定する）
+    const usedSlots: number[] = dataEmp.flatMap((m) => (m.slot_no ? [m.slot_no] : []));
     const empInit: EmploymentData[] | null = dataEmp
       ? dataEmp.map((m) => {
+          const slotNo = m.slot_no ?? getVacantSlot(usedSlots) ?? 0;
+          if (!m.slot_no) usedSlots.push(slotNo);
           return {
             id: m.id!.toString(),
             t_companies_id: m.t_companies_id,
@@ -184,7 +189,7 @@ export const searchCompanyDetail = async (
             credit_flag: m.credit_flag === SelectType.UNSELECTED ? false : true,
             paypay_flag: m.paypay_flag === SelectType.UNSELECTED ? false : true,
             merpay_flag: m.merpay_flag === SelectType.UNSELECTED ? false : true,
-            set_meal_burden: m.set_meal_burden ? m.set_meal_burden.toString() : '0',
+            slot_no: slotNo,
             delete_flag: false,
           };
         })
@@ -336,7 +341,7 @@ export const insertComponyDetail = async (
           credit_flag: item.credit_flag ? SelectType.SELECTED : SelectType.UNSELECTED,
           paypay_flag: item.paypay_flag ? SelectType.SELECTED : SelectType.UNSELECTED,
           merpay_flag: item.merpay_flag ? SelectType.SELECTED : SelectType.UNSELECTED,
-          set_meal_burden: Number(item.set_meal_burden),
+          slot_no: item.slot_no,
         };
 
         const {
@@ -537,7 +542,7 @@ export const updateComponyDetail = async (
               credit_flag = $3,
               paypay_flag = $4,
               merpay_flag = $5,
-              set_meal_burden = $6,
+              slot_no = $6,
               updated_at = $7
             WHERE
               id = $8;`;
@@ -547,7 +552,7 @@ export const updateComponyDetail = async (
             item.credit_flag ? SelectType.SELECTED : SelectType.UNSELECTED,
             item.paypay_flag ? SelectType.SELECTED : SelectType.UNSELECTED,
             item.merpay_flag ? SelectType.SELECTED : SelectType.UNSELECTED,
-            item.set_meal_burden,
+            item.slot_no,
             timestamp,
             item.id,
           ]);
@@ -570,7 +575,7 @@ export const updateComponyDetail = async (
             credit_flag: item.credit_flag ? SelectType.SELECTED : SelectType.UNSELECTED,
             paypay_flag: item.paypay_flag ? SelectType.SELECTED : SelectType.UNSELECTED,
             merpay_flag: item.merpay_flag ? SelectType.SELECTED : SelectType.UNSELECTED,
-            set_meal_burden: Number(item.set_meal_burden),
+            slot_no: item.slot_no,
           };
           const {
             columns: columnsEmp,

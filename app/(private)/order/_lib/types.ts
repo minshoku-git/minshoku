@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { MSG_INVALID, MSG_MAX } from '@/app/_config/constants';
+import { UserBurdenColumns, UserBurdenItem } from '@/app/_lib/utils/userBurden';
 import { formatString } from '@/app/_lib/utils/utils';
 import { OrderStatusType } from '@/app/_types/enum';
 import { SortItemsSchema } from '@/app/_types/schema';
@@ -182,7 +183,9 @@ export type orderDeteilResponseData = {
   t_menu_schedule: {
     /** メニュー名 */
     menu_name?: string;
-  };
+  } & UserBurdenColumns;
+  /** スケジュールに設定されている、枠ごとの従業員負担額（1食あたり） */
+  userBurdens: UserBurdenItem[];
   /** 店舗テーブル */
   t_shops: {
     /** 店舗名 */

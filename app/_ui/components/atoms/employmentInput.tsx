@@ -15,6 +15,7 @@ import {
 import { JSX } from 'react';
 import { CheckboxElement, Control, FieldArrayWithId, TextFieldElement } from 'react-hook-form-mui';
 
+import { EMPLOYMENT_SLOTS } from '@/app/_config/constants';
 import { CompanyDetailFormValues } from '@/app/(private)/company-detail/[id]/_lib/types';
 
 type Props = {
@@ -50,7 +51,10 @@ export const EmploymentInput = (props: Props): JSX.Element => {
                   {/* header */}
                   <TableHead>
                     <TableRow>
-                      <TableCell align="center" width={'27%'} sx={{ p: 0 }}>
+                      <TableCell align="center" width={'8%'} sx={{ p: 0 }}>
+                        枠
+                      </TableCell>
+                      <TableCell align="center" width={'51%'} sx={{ p: 0 }}>
                         雇用形態名
                       </TableCell>
                       <TableCell align="center" sx={{ whiteSpace: 'nowrap', p: 0 }} width={'9%'}>
@@ -75,9 +79,6 @@ export const EmploymentInput = (props: Props): JSX.Element => {
                       <TableCell align="center" width={'9%'} sx={{ p: 0 }}>
                         メルペイ
                       </TableCell>
-                      <TableCell align="center" width={'32%'} sx={{ p: 0 }}>
-                        会社負担額
-                      </TableCell>
                       <TableCell align="center" width={'5%'} sx={{ p: 0 }}></TableCell>
                     </TableRow>
                   </TableHead>
@@ -85,9 +86,14 @@ export const EmploymentInput = (props: Props): JSX.Element => {
                   <TableBody>
                     {props.fields.map((field, index) => (
                       <TableRow key={field.id}>
+                        {/* 枠番号（スケジュールCSVの user_burden_1〜4 と対応） */}
+                        <TableCell align="center" sx={{ p: 0 }}>
+                          {field.slot_no}
+                        </TableCell>
                         {/* 雇用形態名 */}
                         <TableCell align="center">
                           <TextFieldElement
+                            fullWidth
                             control={props.control}
                             name={`employmentStatusInfo.${index}.employment_status_name`}
                             size={'small'}
@@ -128,18 +134,6 @@ export const EmploymentInput = (props: Props): JSX.Element => {
                             sx={{ marginLeft: '11px', marginRight: '-16px' }}
                           />
                         </TableCell>
-                        {/* 会社負担 */}
-                        <TableCell align="center">
-                          <TextFieldElement
-                            control={props.control}
-                            slotProps={{
-                              htmlInput: { maxLength: 5 },
-                            }}
-                            name={`employmentStatusInfo.${index}.set_meal_burden`}
-                            size={'small'}
-                            sx={{ input: { textAlign: 'right' } }}
-                          />
-                        </TableCell>
                         {/* 削除 */}
                         <TableCell align="center" sx={{ p: '2px' }}>
                           {props.fields && props.fields.length > 1 ? (
@@ -164,9 +158,20 @@ export const EmploymentInput = (props: Props): JSX.Element => {
         </Grid>
         <Grid>
           <Box>
-            <Button variant="outlined" startIcon={<Add />} onClick={props.addField}>
+            <Button
+              variant="outlined"
+              startIcon={<Add />}
+              onClick={props.addField}
+              disabled={(props.fields?.length ?? 0) >= EMPLOYMENT_SLOTS.length}
+            >
               <Typography>追加</Typography>
             </Button>
+            <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
+              ※{EMPLOYMENT_SLOTS.length}つまで登録できます。従業員負担額は、スケジュールCSVの user_burden_1〜
+              {EMPLOYMENT_SLOTS.length} に枠の番号ごとに設定します。
+              <br />
+              ※利用者が登録されている雇用形態は削除できません。
+            </Typography>
           </Box>
         </Grid>
       </Grid>

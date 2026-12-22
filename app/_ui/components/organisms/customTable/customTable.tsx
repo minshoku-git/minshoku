@@ -100,13 +100,16 @@ export const CustomTable = ({
                 <TableRow>
                   {sortArray.map((item, index) => (
                     <TableCell
-                      sx={{ whiteSpace: 'pre', cursor: 'pointer' }}
+                      sx={{ whiteSpace: 'pre', cursor: item.disableSort ? 'default' : 'pointer' }}
                       key={index}
                       onClick={() => {
+                        if (item.disableSort) return;
                         sortChangeHandler(item);
                       }}
                     >
                       <TableSortLabel
+                        disabled={item.disableSort}
+                        hideSortIcon={item.disableSort}
                         active={item.name === sortTarget.name}
                         direction={item.sort}
                         sx={{ display: 'flex' }}

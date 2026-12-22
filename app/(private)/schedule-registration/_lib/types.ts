@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { MSG_CSV_CANCEL_FLAG, MSG_DATE, MSG_INTEGER, MSG_REQUIRED } from '@/app/_config/constants';
+import { MSG_CSV_CANCEL_FLAG, MSG_CSV_USER_BURDEN, MSG_DATE, MSG_INTEGER, MSG_REQUIRED } from '@/app/_config/constants';
 import { formatString } from '@/app/_lib/utils/utils';
 import { ScheduleCancelFlag } from '@/app/_types/enum';
 
@@ -20,6 +20,26 @@ const requiredInteger = (label: string) =>
         .number<string>({ error: formatString(MSG_INTEGER, label) })
         .int({ error: formatString(MSG_INTEGER, label) })
     );
+
+/**
+ * 従業員負担額の列（CSVの文字列 → number | null）
+ * 空欄は未設定（null）とし、注文時に定価を全額従業員負担として扱う。
+ * @param {number} slot - 雇用種別の枠番号
+ * @returns {z.ZodType} Schema
+ */
+const userBurden = (slot: number) =>
+  z
+    .string()
+    .trim()
+    .refine((v) => /^\d*$/.test(v), { error: formatString(MSG_CSV_USER_BURDEN, userBurdenLabel(slot)) })
+    .transform((v) => (v === '' ? null : Number(v)));
+
+/**
+ * 従業員負担額の列の表示名
+ * @param {number} slot - 雇用種別の枠番号
+ * @returns {string} 例：「従業員負担額1（user_burden_1）」
+ */
+export const userBurdenLabel = (slot: number): string => `従業員負担額${slot}（user_burden_${slot}）`;
 
 /**
  * スケジュールCSV Schema
@@ -64,6 +84,11 @@ export const ScheduleCsvSchema = z
           error: (issue) => (issue.input === '' ? formatString(MSG_REQUIRED, 'キャンセルフラグ') : MSG_CSV_CANCEL_FLAG),
         })
       ),
+    /** 従業員負担額（1食あたり。雇用種別の枠1〜4） */
+    user_burden_1: userBurden(1),
+    user_burden_2: userBurden(2),
+    user_burden_3: userBurden(3),
+    user_burden_4: userBurden(4),
   })
   .strict();
 

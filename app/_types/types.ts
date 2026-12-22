@@ -15,6 +15,8 @@ export type HeaderStatus = {
   variableName: string;
   // ソートタイプ
   sort: SortType;
+  // 並べ替え対象外の列 ※true:並べ替え不可
+  disableSort?: boolean;
 };
 
 /* API Request / Response Type
@@ -106,8 +108,8 @@ export type EmploymentData = {
   paypay_flag: boolean;
   // 決済方法(メルペイ)
   merpay_flag: boolean;
-  // 会社負担
-  set_meal_burden: string;
+  // 枠番号(1〜4) ※スケジュールの従業員負担額(user_burden_1〜4)と対応
+  slot_no: number;
   // 編集不可 ※true:編集不可(非活性),false:編集可能(活性)
   disabled: boolean;
   // 削除フラグ ※true:削除/false:有効

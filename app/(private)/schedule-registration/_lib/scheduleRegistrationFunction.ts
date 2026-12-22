@@ -1,6 +1,7 @@
 import { CsvError, parse } from 'csv-parse/sync';
 
 import {
+  EMPLOYMENT_SLOTS,
   MSG_CSV_CANCELED_SHOP_HAS_ORDERS,
   MSG_CSV_COLUMN_OVER,
   MSG_CSV_COLUMN_SHORT,
@@ -15,13 +16,15 @@ import {
   MSG_CSV_OTHER_SHOP_ACTIVE_REVIVE,
   MSG_CSV_ROW,
   MSG_CSV_SHOP_NOT_FOUND,
+  MSG_CSV_USER_BURDEN_NO_SLOT,
+  MSG_CSV_USER_BURDEN_OVER,
 } from '@/app/_config/constants';
 import { createClient, createPgClient } from '@/app/_lib/supabase/server';
 import { t_menu_schedule } from '@/app/_lib/supabase/tableTypes';
 import { rollbackWithLog } from '@/app/_lib/supabase/transaction';
 import { getNow } from '@/app/_lib/utils/getDateTime';
 import { formatString, getPostgreSqlItems } from '@/app/_lib/utils/utils';
-import { OrderStatusType, ScheduleCancelFlag } from '@/app/_types/enum';
+import { DeletionStatus, OrderStatusType, ScheduleCancelFlag } from '@/app/_types/enum';
 import { ApiResponse } from '@/app/_types/types';
 import { CustomError } from '@/app/errors/customError';
 import { ErrorCodes } from '@/app/errors/ErrorCodes';
@@ -34,6 +37,7 @@ import {
   ScheduleCsvRow,
   ScheduleCsvSchema,
   ScheduleRegistrationResult,
+  userBurdenLabel,
 } from './types';
 
 /* CSV解析・検証
@@ -161,18 +165,35 @@ export const parseScheduleCsv = async (text: string): Promise<ScheduleCsvRow[]> 
     }
   }
 
-  /* 4.会社ID・店舗IDの存在チェック
+  /* 3-3.従業員負担額が定価を超えていないか
+  ------------------------------------------------------------------ */
+  for (const { line, data } of rows) {
+    for (const slot of EMPLOYMENT_SLOTS) {
+      const burden = data[`user_burden_${slot}`];
+      if (burden !== null && burden > data.list_price) {
+        const message = formatString(MSG_CSV_USER_BURDEN_OVER, userBurdenLabel(slot), data.list_price);
+        errors.push({ line, message: formatString(MSG_CSV_INPUT_VALUE, message, burden) });
+      }
+    }
+  }
+
+  /* 4.会社ID・店舗IDの存在チェック、従業員負担額と雇用種別の枠の対応チェック
   ------------------------------------------------------------------ */
   if (rows.length > 0) {
     const supabase = await createClient();
     const companyIds = [...new Set(rows.map((r) => r.data.t_companies_id))];
     const shopIds = [...new Set(rows.map((r) => r.data.t_shops_id))];
-    const [companies, shops] = await Promise.all([
+    const [companies, shops, employments] = await Promise.all([
       supabase.from('t_companies').select('id').in('id', companyIds),
       supabase.from('t_shops').select('id').in('id', shopIds),
+      supabase
+        .from('t_companies_employment_status')
+        .select('t_companies_id, slot_no')
+        .in('t_companies_id', companyIds)
+        .eq('delete_flag', DeletionStatus.ACTIVE),
     ]);
-    if (companies.error || shops.error) {
-      console.error(companies.error ?? shops.error);
+    if (companies.error || shops.error || employments.error) {
+      console.error(companies.error ?? shops.error ?? employments.error);
       throw new CustomError(
         ErrorCodes.DB_QUERY_FAILED.code,
         '会社・店舗情報の取得' + ErrorCodes.DB_QUERY_FAILED.message,
@@ -181,9 +202,20 @@ export const parseScheduleCsv = async (text: string): Promise<ScheduleCsvRow[]> 
     }
     const existCompanyIds = new Set(companies.data.map((c) => Number(c.id)));
     const existShopIds = new Set(shops.data.map((s) => Number(s.id)));
+    const existSlots = new Set(employments.data.map((e) => `${e.t_companies_id}_${e.slot_no}`));
     for (const { line, data } of rows) {
       if (!existCompanyIds.has(data.t_companies_id)) {
         errors.push({ line, message: formatString(MSG_CSV_COMPANY_NOT_FOUND, data.t_companies_id) });
+      } else {
+        // 会社にない枠へ金額が入っている場合は、列のずれや会社IDの間違いの可能性が高いためエラーにする
+        for (const slot of EMPLOYMENT_SLOTS) {
+          if (data[`user_burden_${slot}`] !== null && !existSlots.has(`${data.t_companies_id}_${slot}`)) {
+            errors.push({
+              line,
+              message: formatString(MSG_CSV_USER_BURDEN_NO_SLOT, data.t_companies_id, slot, userBurdenLabel(slot)),
+            });
+          }
+        }
       }
       if (!existShopIds.has(data.t_shops_id)) {
         errors.push({ line, message: formatString(MSG_CSV_SHOP_NOT_FOUND, data.t_shops_id) });
@@ -325,6 +357,10 @@ export const RefreshingScheduleData = async (
           stock_count: item.stock_count,
           list_price: item.list_price,
           cancel_flag: item.cancel_flag,
+          user_burden_1: item.user_burden_1,
+          user_burden_2: item.user_burden_2,
+          user_burden_3: item.user_burden_3,
+          user_burden_4: item.user_burden_4,
           updated_at: now,
         };
         const { columns, values: updateParams } = getPostgreSqlItems(updateValues);
@@ -385,6 +421,10 @@ export const RefreshingScheduleData = async (
         stock_count: item.stock_count,
         list_price: item.list_price,
         cancel_flag: item.cancel_flag,
+        user_burden_1: item.user_burden_1,
+        user_burden_2: item.user_burden_2,
+        user_burden_3: item.user_burden_3,
+        user_burden_4: item.user_burden_4,
       };
       const { columns, placeholders, values: insertParams } = getPostgreSqlItems(insertValues);
       const insertScheduleText = `INSERT INTO t_menu_schedule (${columns.join(',')}) VALUES (${placeholders}) RETURNING id;`;

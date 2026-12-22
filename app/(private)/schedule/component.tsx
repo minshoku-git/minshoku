@@ -13,6 +13,7 @@ import { DatePickerElement } from 'react-hook-form-mui/date-pickers';
 import { QUERY_KEYS } from '@/app/_lib/hooks/query/queryKeys';
 import { useApiQuery } from '@/app/_lib/hooks/query/useApiQuery';
 import { getTodayXHour, getTomorrow, getYesterday } from '@/app/_lib/utils/getDateTime';
+import { formatUserBurden } from '@/app/_lib/utils/userBurden';
 import { SearchType, SortType } from '@/app/_types/enum';
 import { ApiRequest, HeaderStatus } from '@/app/_types/types';
 import ItemBase from '@/app/_ui/components/atoms/itemBase';
@@ -32,7 +33,9 @@ const resultHeader: Array<HeaderStatus> = [
   { name: '会社名 / 支店名', variableName: 'company_name', sort: SortType.ASC },
   { name: '店舗名', variableName: 'shop_name', sort: SortType.ASC },
   { name: 'メニュー名', variableName: 'menu_name', sort: SortType.ASC },
-  { name: '食数', variableName: 'order_count', sort: SortType.ASC },
+  { name: '食数', variableName: 'stock_count', sort: SortType.ASC },
+  { name: '定価', variableName: 'list_price', sort: SortType.ASC },
+  { name: '従業員負担額', variableName: 'user_burden', sort: SortType.ASC, disableSort: true },
 ];
 
 /**
@@ -412,6 +415,14 @@ export const ScheduleComponent = (): JSX.Element => {
                       <TableCell>{row.menu_name}</TableCell>
                       <TableCell sx={{ width: '20px' }} align="right">
                         {row.stock_count}
+                      </TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap' }} align="right">
+                        {(row.list_price ?? 0).toLocaleString()}円
+                      </TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                        {row.userBurdens.map((item) => (
+                          <Box key={item.slot_no}>{formatUserBurden(item)}</Box>
+                        ))}
                       </TableCell>
                     </TableRow>
                   ))

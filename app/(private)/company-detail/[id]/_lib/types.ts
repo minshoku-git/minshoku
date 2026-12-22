@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
 import {
+  EMPLOYMENT_SLOTS,
   MSG_DOMAIN,
   MSG_EMAIL,
-  MSG_HANKAKU_NUM,
   MSG_INVALID,
   MSG_MAX,
   MSG_POSTALCODE,
@@ -110,8 +110,8 @@ export const CompanyDetailSchema = z
         paypay_flag: z.boolean(),
         /** 決済方法(メルペイ) */
         merpay_flag: z.boolean(),
-        /** 会社負担 */
-        set_meal_burden: z.string(),
+        /** 枠番号(1〜4) */
+        slot_no: z.number().int().min(1).max(EMPLOYMENT_SLOTS.length),
         /** 編集不可 true:編集不可(非活性),false:編集可能(活性) */
         disabled: z.boolean(),
         /** 削除フラグ ※true:削除/false:有効 */
@@ -189,9 +189,11 @@ export const CompanyDetailSchema = z
   })
   /** 雇用種別情報 雇用形態名の重複 */
   .check((ctx) => {
+    // 削除する行は対象外（削除した雇用種別と同じ名前で追加し直せるようにする）
     ctx.value.employmentStatusInfo.forEach((item, index) => {
+      if (item.delete_flag) return;
       const filterLength = ctx.value.employmentStatusInfo.filter(
-        (f) => f.employment_status_name === item.employment_status_name
+        (f) => !f.delete_flag && f.employment_status_name === item.employment_status_name
       ).length;
       if (filterLength > 1) {
         ctx.issues.push({
@@ -203,9 +205,22 @@ export const CompanyDetailSchema = z
       }
     });
   })
+  /** 雇用種別情報 枠番号の重複（1つの枠に登録できる雇用種別は1つ） */
+  .check((ctx) => {
+    const activeSlots = ctx.value.employmentStatusInfo.filter((f) => !f.delete_flag).map((m) => m.slot_no);
+    if (new Set(activeSlots).size !== activeSlots.length) {
+      ctx.issues.push({
+        code: 'custom',
+        path: ['employmentStatusInfo'],
+        message: '雇用種別の枠番号が重複しています。',
+        input: ctx.value,
+      });
+    }
+  })
   /** 雇用種別情報 チェックボックスがすべてOFFはOUT */
   .check((ctx) => {
     ctx.value.employmentStatusInfo.forEach((e, index) => {
+      if (e.delete_flag) return;
       if (!e.employment_status_name && (e.deduction_flag || e.credit_flag || e.paypay_flag || e.merpay_flag)) {
         ctx.issues.push({
           code: 'custom',
@@ -250,15 +265,6 @@ export const CompanyDetailSchema = z
           code: 'custom',
           path: [`employmentStatusInfo.${index}.merpay_flag`],
           message: '',
-          input: ctx.value,
-        });
-      }
-      const regex1 = new RegExp(REG_HANKAKU_NUM);
-      if (!regex1.test(e.set_meal_burden)) {
-        ctx.issues.push({
-          code: 'custom',
-          path: [`employmentStatusInfo.${index}.set_meal_burden`],
-          message: formatString(MSG_HANKAKU_NUM, '会社負担額'),
           input: ctx.value,
         });
       }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { MSG_INVALID, MSG_MAX } from '@/app/_config/constants';
+import { UserBurdenColumns, UserBurdenItem } from '@/app/_lib/utils/userBurden';
 import { formatString } from '@/app/_lib/utils/utils';
 import { SortItemsSchema } from '@/app/_types/schema';
 import { PaginateData } from '@/app/_types/types';
@@ -120,7 +121,14 @@ export type ScheduleData = {
   menu_name: string;
   /** 食数 */
   stock_count: number;
+  /** 定価 */
+  list_price: number;
+  /** 枠ごとの従業員負担額 */
+  userBurdens: UserBurdenItem[];
 };
+
+/** スケジュール一覧VIEWの取得結果 */
+export type ScheduleViewRow = Omit<ScheduleData, 'userBurdens'> & UserBurdenColumns & { t_companies_id: number };
 
 /** 検索結果 スケジュール一覧 */
 export type Testcsv = {

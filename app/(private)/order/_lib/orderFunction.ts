@@ -3,8 +3,9 @@ import { PostgrestSingleResponse } from '@supabase/supabase-js';
 import { createClient, createPgClient } from '@/app/_lib/supabase/server';
 import { rollbackWithLog } from '@/app/_lib/supabase/transaction';
 import { getDateString, getNow } from '@/app/_lib/utils/getDateTime';
+import { getUserBurdenItems } from '@/app/_lib/utils/userBurden';
 import { getPagenationsItems, getRange } from '@/app/_lib/utils/utils';
-import { OrderStatusType, PaymentType } from '@/app/_types/enum';
+import { DeletionStatus, OrderStatusType, PaymentType } from '@/app/_types/enum';
 import { ApiRequest, ApiResponse, SortItems } from '@/app/_types/types';
 import { CustomError } from '@/app/errors/customError';
 import { ErrorCodes } from '@/app/errors/ErrorCodes';
@@ -255,7 +256,7 @@ export const searchOrderDetail = async (
     const query = supabase
       .from('t_order')
       .select(
-        `id, delivery_day, count, list_price, amount, companies_burden_amount, user_burden_amount, payment_type, order_status_type, order_datetime, cancel_datetime, t_menu_schedule!inner(menu_name), t_shops!inner(shop_name), t_user!inner(id, user_name, user_name_kana, user_email, optional_item_answer_1, optional_item_answer_2), t_companies!inner(id, company_name, branch_name, optional_item_title_1, optional_item_title_2), t_companies_department!inner(department_name), t_companies_employment_status!inner(employment_status_name)`
+        `id, delivery_day, count, list_price, amount, companies_burden_amount, user_burden_amount, payment_type, order_status_type, order_datetime, cancel_datetime, t_menu_schedule!inner(menu_name, user_burden_1, user_burden_2, user_burden_3, user_burden_4), t_shops!inner(shop_name), t_user!inner(id, user_name, user_name_kana, user_email, optional_item_answer_1, optional_item_answer_2), t_companies!inner(id, company_name, branch_name, optional_item_title_1, optional_item_title_2), t_companies_department!inner(department_name), t_companies_employment_status!inner(employment_status_name)`
       )
       .eq('id', id)
       .single();
@@ -271,6 +272,14 @@ export const searchOrderDetail = async (
       .maybeSingle();
     const { data: lastOrder } = await queryLastOrder;
 
+    // 枠ごとの従業員負担額に雇用形態名を付けるため、会社の有効な雇用種別を取得
+    const { data: employments, error: employmentError } = await supabase
+      .from('t_companies_employment_status')
+      .select('slot_no, employment_status_name')
+      .eq('t_companies_id', data.t_companies.id)
+      .eq('delete_flag', DeletionStatus.ACTIVE);
+    if (employmentError) throw new CustomError(ErrorCodes.DB_QUERY_FAILED.code, '雇用種別情報の取得失敗', 500);
+
     return {
       success: true,
       data: {
@@ -281,6 +290,7 @@ export const searchOrderDetail = async (
         cancel_datetime: toJstDateTimeString(data.cancel_datetime),
         lastOrderDateTime: toJstDateTimeString(lastOrder?.order_datetime),
         totalOrderCount: 0, // 必要に応じて追加取得
+        userBurdens: getUserBurdenItems(data.t_menu_schedule, employments),
       } as any,
     };
   } catch (e: any) {
@@ -322,7 +332,10 @@ export const orderCancel = async (values: ApiRequest<OrderCancelValues>): Promis
       throw new CustomError(ErrorCodes.DB_QUERY_FAILED.code, '対象の注文情報が見つかりません。', 404);
     }
 
-    if (Number(order.payment_type) === Number(PaymentType.CREDITCARD)) {
+    // 従業員負担額が0円の注文は決済を行っていないため、GMO側の取消は不要
+    const isPaid = order.user_burden_amount === null || Number(order.user_burden_amount) !== 0;
+
+    if (isPaid && Number(order.payment_type) === Number(PaymentType.CREDITCARD)) {
       if (!order.gmo_shop_code || !order.gmo_shop_password) {
         throw new CustomError(
           ErrorCodes.INTERNAL_SERVER_ERROR.code,
@@ -341,7 +354,7 @@ export const orderCancel = async (values: ApiRequest<OrderCancelValues>): Promis
         throw new CustomError(ErrorCodes.INTERNAL_SERVER_ERROR.code, `GMO失敗: ${gmoRes.errInfo}`, 500);
     }
 
-    if (Number(order.payment_type) === Number(PaymentType.PAYPAY)) {
+    if (isPaid && Number(order.payment_type) === Number(PaymentType.PAYPAY)) {
       if (!order.gmo_shop_code || !order.gmo_shop_password) {
         throw new CustomError(
           ErrorCodes.INTERNAL_SERVER_ERROR.code,
@@ -365,7 +378,7 @@ export const orderCancel = async (values: ApiRequest<OrderCancelValues>): Promis
         throw new CustomError(ErrorCodes.INTERNAL_SERVER_ERROR.code, `PayPay失敗: ${paypayRes.errInfo}`, 500);
     }
 
-    if (Number(order.payment_type) === Number(PaymentType.MERPAY)) {
+    if (isPaid && Number(order.payment_type) === Number(PaymentType.MERPAY)) {
       if (!order.gmo_shop_code || !order.gmo_shop_password) {
         throw new CustomError(
           ErrorCodes.INTERNAL_SERVER_ERROR.code,

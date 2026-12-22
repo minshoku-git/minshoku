@@ -220,9 +220,11 @@ export type t_companies_employment_status = {
   id?: number;
   /** 企業ID */
   t_companies_id?: number;
+  /** 枠番号(1〜4)。t_menu_schedule.user_burden_1〜4 と対応 */
+  slot_no?: number | null;
   /** 雇用形態名 */
   employment_status_name?: string;
-  /** 負担額 */
+  /** 会社負担額（旧方式。従業員負担額への移行後は未使用） */
   set_meal_burden?: number;
   /** 削除フラグ ※0:有効/1:削除 */
   delete_flag?: string;
@@ -288,6 +290,14 @@ export type t_menu_schedule = {
   stock_count?: number;
   /** 定価 */
   list_price?: number;
+  /** 従業員負担額(雇用種別の枠1) ※null:未設定＝定価を全額従業員負担 */
+  user_burden_1?: number | null;
+  /** 従業員負担額(雇用種別の枠2) */
+  user_burden_2?: number | null;
+  /** 従業員負担額(雇用種別の枠3) */
+  user_burden_3?: number | null;
+  /** 従業員負担額(雇用種別の枠4) */
+  user_burden_4?: number | null;
   /** キャンセルフラグ */
   cancel_flag?: string;
   /** 登録日時 */

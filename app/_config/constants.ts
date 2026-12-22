@@ -69,6 +69,11 @@ export const MSG_PASSWORD = 'パスワードは8文字以上の半角英数字�
 export const MSG_INTEGER = '{0}は半角数字（整数）で入力してください。';
 export const MSG_DATE = '{0}は日付（例：2026/10/01）で入力してください。';
 
+/* 雇用種別
+------------------------------------------------------------------ */
+/** 雇用種別の枠番号（1社4つまで）。t_menu_schedule.user_burden_1〜4 と対応する */
+export const EMPLOYMENT_SLOTS = [1, 2, 3, 4] as const;
+
 /* CSV取込メッセージ
 ------------------------------------------------------------------ */
 export const MSG_CSV_ROW = '{0}行目：{1}';
@@ -81,6 +86,10 @@ export const MSG_CSV_NO_DATA = 'データ行がありません。';
 export const MSG_CSV_FORMAT = 'CSVの形式が不正です（ダブルクォート「"」の閉じ忘れなど）。';
 export const MSG_CSV_COMPANY_NOT_FOUND = '会社ID「{0}」は存在しません。';
 export const MSG_CSV_SHOP_NOT_FOUND = '店舗ID「{0}」は存在しません。';
+export const MSG_CSV_USER_BURDEN = '{0}は0以上の半角数字（整数）で入力してください。';
+export const MSG_CSV_USER_BURDEN_OVER = '{0}は定価（{1}円）以下で入力してください。';
+export const MSG_CSV_USER_BURDEN_NO_SLOT =
+  '会社ID「{0}」には枠{1}の雇用種別が登録されていないため、{2}は空欄にしてください。';
 export const MSG_CSV_CANCEL_FLAG = 'キャンセルフラグは0（有効）か1（キャンセル）で入力してください。';
 export const MSG_CSV_DUPLICATE_ROW = '{0}行目と納品日・会社ID・店舗IDが重複しています。';
 export const MSG_CSV_OTHER_SHOP_ACTIVE =

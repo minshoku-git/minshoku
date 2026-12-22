@@ -16,6 +16,7 @@ import {
 import Grid from '@mui/material/Grid2';
 import * as React from 'react';
 
+import { formatUserBurden } from '@/app/_lib/utils/userBurden';
 import { OrderStatusType, PaymentType } from '@/app/_types/enum';
 import CustomModal from '@/app/_ui/components/atoms/customModal';
 
@@ -291,6 +292,12 @@ const OrderInfoModal = (props: OrderInfoModalProps): React.JSX.Element => {
                     </TableBody>
                   </Table>
                 </TableContainer>
+                {/* スケジュールに設定されている枠ごとの従業員負担額（注文後にCSVで変更されると、注文時の自己負担額とは異なる場合がある） */}
+                {data.userBurdens.length > 0 && (
+                  <Typography variant="body2" sx={{ px: 1 }}>
+                    {`このメニューの従業員負担額（1食・現在の設定）　${data.userBurdens.map(formatUserBurden).join(' ／ ')}`}
+                  </Typography>
+                )}
               </Grid>
             )}
           </>
