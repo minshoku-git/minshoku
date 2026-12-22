@@ -72,27 +72,26 @@ export const searchCompanyDetail = async (
       );
     }
 
-    // 3-2.雇用種別情報 使用状況取得
-    const departmentId = dataDep.map((m) => m.id!);
+    // 2-2.部署情報 使用状況取得
+    const departmentIds = dataDep.map((m) => m.id!);
     const usageDepartment: usageData[] = await Promise.all(
-      departmentId.map(async (id) => {
+      departmentIds.map(async (departmentId) => {
         const { data, error } = await supabase
           .from('t_user')
           .select('id')
-          .eq('t_companies_id', id)
-          .eq('t_companies_department_id', id)
+          .eq('t_companies_department_id', departmentId)
           .limit(1);
 
         if (error) {
-          console.error(`Error checking department ${id}:`, error);
+          console.error(`Error checking department ${departmentId}:`, error);
           return {
-            id: id,
+            id: departmentId,
             usage: false,
             error: true,
           };
         }
         return {
-          id: id,
+          id: departmentId,
           usage: data.length > 0,
           error: false,
         };

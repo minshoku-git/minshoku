@@ -124,6 +124,7 @@ export const CompanyComponent = (): JSX.Element => {
         cancel_period_time: new Date(data.cancel_period_time),
       };
       reset(getInitData(conversion));
+      setDeleteDepArray([]);
       setDeleteEmpArray([]);
       setUrl(data.url)
       setDataLoaded(true);
@@ -163,13 +164,12 @@ export const CompanyComponent = (): JSX.Element => {
   const removeField_dep = (id: string) => {
     const delIndex = fields_dep.findIndex((f) => f.id === id);
 
-    if (!checkTempId(id)) {
-      const data = getValues('departmentInfo') as DepartmentData[];
-      const target = data[delIndex];
+    // 登録済みの行は、更新時に削除対象としてサーバーへ送る（fieldsのidはuseFieldArrayの採番で上書きされるため値側のidで判定）
+    const target = (getValues('departmentInfo') as DepartmentData[])[delIndex];
+    if (target && !checkTempId(target.id)) {
       setDeleteDepArray([...deleteDepArray, { ...target, delete_flag: true }]);
     }
     remove_deb(delIndex);
-    console.log('deleteDepArray:', deleteDepArray);
   };
 
   /* useFieldArray 雇用種別情報
@@ -281,7 +281,8 @@ export const CompanyComponent = (): JSX.Element => {
       const req = {
         ...data,
         id: id,
-        // 画面から削除した雇用種別も、削除対象として送る
+        // 画面から削除した部署・雇用種別も、削除対象として送る
+        departmentInfo: [...data.departmentInfo, ...deleteDepArray],
         employmentStatusInfo: [...data.employmentStatusInfo, ...deleteEmpArray],
       };
       return updateCompanyDetail({ request: req }) as unknown as ApiResponse<number>;
@@ -570,6 +571,7 @@ export const CompanyComponent = (): JSX.Element => {
                     addField={addField_dep}
                     removeField={removeField_dep}
                     setValue={setValue}
+                    note="※利用者が登録されている部署は削除できません。"
                   />
                 </ItemBase>
                 <ItemBase name={'雇用種別情報'} isRequired={0}>

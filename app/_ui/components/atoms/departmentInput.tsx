@@ -15,6 +15,8 @@ type Props = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   setValue: any;
   prefix?: string;
+  /** 追加ボタンの下に表示する注記 */
+  note?: string;
 };
 
 /**
@@ -90,6 +92,11 @@ export const DepartmentInput = (props: Props): JSX.Element => {
           <Button variant="outlined" startIcon={<Add />} onClick={props.addField}>
             <Typography>追加</Typography>
           </Button>
+          {props.note && (
+            <Typography variant="body2" color="textSecondary" sx={{ mt: 1 }}>
+              {props.note}
+            </Typography>
+          )}
         </Box>
       </Grid>
     </Grid>

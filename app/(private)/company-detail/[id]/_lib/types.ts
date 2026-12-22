@@ -175,8 +175,10 @@ export const CompanyDetailSchema = z
   ------------------------------------------------------------------ */
   /** 部署情報 部署名の重複 */
   .check((ctx) => {
+    // 削除する行は対象外（削除した部署と同じ名前で追加し直せるようにする）
     ctx.value.departmentInfo.forEach((item, index) => {
-      const filterLength = ctx.value.departmentInfo.filter((f) => f.name === item.name).length;
+      if (item.delete_flag) return;
+      const filterLength = ctx.value.departmentInfo.filter((f) => !f.delete_flag && f.name === item.name).length;
       if (filterLength > 1) {
         ctx.issues.push({
           code: 'custom',
