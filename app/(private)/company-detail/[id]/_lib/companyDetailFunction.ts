@@ -186,8 +186,9 @@ export const searchCompanyDetail = async (
             disabled: usageEmployment.find((d) => d.id === m.id && d.usage) ? true : false,
             deduction_flag: m.deduction_flag === SelectType.UNSELECTED ? false : true,
             credit_flag: m.credit_flag === SelectType.UNSELECTED ? false : true,
-            paypay_flag: m.paypay_flag === SelectType.UNSELECTED ? false : true,
-            merpay_flag: m.merpay_flag === SelectType.UNSELECTED ? false : true,
+            // 未設定（NULL）は「利用しない」として扱う（チェックありで表示すると、更新時に意図せず有効になるため）
+            paypay_flag: m.paypay_flag === SelectType.SELECTED,
+            merpay_flag: m.merpay_flag === SelectType.SELECTED,
             slot_no: slotNo,
             delete_flag: false,
           };
