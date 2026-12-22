@@ -5,7 +5,7 @@ import { rollbackWithLog } from '@/app/_lib/supabase/transaction';
 import { getDateString, getNow } from '@/app/_lib/utils/getDateTime';
 import { getUserBurdenItems } from '@/app/_lib/utils/userBurden';
 import { getPagenationsItems, getRange } from '@/app/_lib/utils/utils';
-import { DeletionStatus, OrderStatusType, PaymentType } from '@/app/_types/enum';
+import { convertOrderStatusName, DeletionStatus, OrderStatusType, PaymentType } from '@/app/_types/enum';
 import { ApiRequest, ApiResponse, SortItems } from '@/app/_types/types';
 import { CustomError } from '@/app/errors/customError';
 import { ErrorCodes } from '@/app/errors/ErrorCodes';
@@ -76,19 +76,6 @@ const getPaymentTypeName = (type: string | number | undefined | null): string =>
   if (strType === String(PaymentType.PAYPAY)) return 'PayPay';
   if (strType === String(PaymentType.MERPAY)) return 'メルペイ';
   return strType;
-};
-
-/**
- * 注文ステータス名をわかりやすい名称に変換
- */
-const getOrderStatusName = (status: string | number | undefined | null): string => {
-  if (status === undefined || status === null) return '';
-  const strStatus = String(status);
-  if (strStatus === String(OrderStatusType.VALID)) return '有効';
-  if (strStatus === String(OrderStatusType.USER_CANCEL)) return 'キャンセル(ユーザー)';
-  if (strStatus === String(OrderStatusType.SYSTEM_CANCEL)) return 'キャンセル(システム)';
-  if (strStatus === String(OrderStatusType.PENDING_PAYMENT)) return '決済待ち';
-  return strStatus;
 };
 
 /**
@@ -200,7 +187,7 @@ export const createOrderListCsvData = async (
       companies_burden_amount: m.companies_burden_amount ?? 0,
       user_burden_amount: m.user_burden_amount ?? 0,
       payment_type: getPaymentTypeName(m.payment_type),
-      order_status_type: getOrderStatusName(m.order_status_type),
+      order_status_type: convertOrderStatusName(m.order_status_type),
       order_datetime: toJstDateTimeString(m.order_datetime),
       cancel_datetime: toJstDateTimeString(m.cancel_datetime),
       menu_name: m.t_menu_schedule?.menu_name ?? '',

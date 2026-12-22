@@ -17,7 +17,7 @@ import Grid from '@mui/material/Grid2';
 import * as React from 'react';
 
 import { formatUserBurden } from '@/app/_lib/utils/userBurden';
-import { OrderStatusType, PaymentType } from '@/app/_types/enum';
+import { convertOrderStatusName, OrderStatusType, PaymentType } from '@/app/_types/enum';
 import CustomModal from '@/app/_ui/components/atoms/customModal';
 
 import { orderDeteilResponseData } from './_lib/types';
@@ -228,11 +228,7 @@ const OrderInfoModal = (props: OrderInfoModalProps): React.JSX.Element => {
                         </TableCell>
                         <TableCell sx={{ ...styles.tableCell }}>
                           <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                            {data.order_status_type === OrderStatusType.VALID
-                              ? '有効'
-                              : data.order_status_type === OrderStatusType.USER_CANCEL
-                                ? 'キャンセル(ユーザー)'
-                                : 'キャンセル(システム)'}
+                            {convertOrderStatusName(data.order_status_type)}
                             <Box sx={{ flexGrow: 1 }} />
                             {data.order_status_type === OrderStatusType.VALID && (
                               <Button

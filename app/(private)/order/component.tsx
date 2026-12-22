@@ -19,7 +19,7 @@ import { useApiMutation } from '@/app/_lib/hooks/query/useApiMutation';
 import { useApiQuery } from '@/app/_lib/hooks/query/useApiQuery';
 import { downloadCsv } from '@/app/_lib/utils/downloadCsv/downloadCsv';
 import { getLastMonthEndDay, getLastMonthStartDay, getTodayXHour, getTomorrow, getYesterday } from '@/app/_lib/utils/getDateTime';
-import { AlertType, OrderStatusType, PaymentType, SearchType, SortType } from '@/app/_types/enum';
+import { AlertType, convertOrderStatusName, OrderStatusType, PaymentType, SearchType, SortType } from '@/app/_types/enum';
 import { ApiRequest, ApiResponse, HeaderStatus } from '@/app/_types/types';
 import { ResultsCounter } from '@/app/_ui/components/atoms/resultsCounter';
 import { CustomTable } from '@/app/_ui/components/organisms/customTable/customTable';
@@ -503,9 +503,13 @@ export const OrderComponent = (): JSX.Element => {
                     fullWidth
                     options={[
                       { id: '', label: '未選択' },
-                      { id: OrderStatusType.VALID, label: '有効' },
-                      { id: OrderStatusType.USER_CANCEL, label: 'キャンセル(ユーザー)' },
-                      { id: OrderStatusType.SYSTEM_CANCEL, label: 'キャンセル(システム)' },
+                      { id: OrderStatusType.VALID, label: convertOrderStatusName(OrderStatusType.VALID) },
+                      { id: OrderStatusType.USER_CANCEL, label: convertOrderStatusName(OrderStatusType.USER_CANCEL) },
+                      { id: OrderStatusType.SYSTEM_CANCEL, label: convertOrderStatusName(OrderStatusType.SYSTEM_CANCEL) },
+                      {
+                        id: OrderStatusType.PENDING_PAYMENT,
+                        label: convertOrderStatusName(OrderStatusType.PENDING_PAYMENT),
+                      },
                     ]}
                   ></SelectElement>
                 </Box>
@@ -585,11 +589,7 @@ export const OrderComponent = (): JSX.Element => {
                                 : 'メルペイ'}
                         </TableCell>
                         <TableCell>
-                          {OrderStatusType.VALID === row.order_status_type
-                            ? '有効'
-                            : OrderStatusType.USER_CANCEL === row.order_status_type
-                              ? 'キャンセル(ユーザー)'
-                              : 'キャンセル(システム)'}</TableCell>
+                          {convertOrderStatusName(row.order_status_type)}</TableCell>
                       </TableRow>
                     ))
                   }

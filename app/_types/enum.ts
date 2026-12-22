@@ -112,9 +112,29 @@ export enum OrderStatusType {
   USER_CANCEL = '1',
   /** 2:システムキャンセル */
   SYSTEM_CANCEL = '2',
-  /** 3:PayPay決済待ち */
+  /** 3:決済待ち(PayPay/メルペイ) */
   PENDING_PAYMENT = '3',
 }
+
+/**
+ * 注文ステータスの論理名を取得します。
+ * @param {string | number | undefined | null} status - 注文ステータス
+ * @returns {string} - 論理名
+ */
+export const convertOrderStatusName = (status: string | number | undefined | null): string => {
+  switch (String(status ?? '')) {
+    case OrderStatusType.VALID:
+      return '有効';
+    case OrderStatusType.USER_CANCEL:
+      return 'キャンセル(ユーザー)';
+    case OrderStatusType.SYSTEM_CANCEL:
+      return 'キャンセル(システム)';
+    case OrderStatusType.PENDING_PAYMENT:
+      return '決済待ち';
+    default:
+      return String(status ?? '');
+  }
+};
 
 /** スケジュールのキャンセルフラグ */
 export enum ScheduleCancelFlag {
